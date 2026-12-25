@@ -166,7 +166,7 @@ The project will open automatically in your browser and reload on changes.
 
 ## 🚀 Deployment
 
-**Live Demo:** [https://aerosnake.vercel.app/](https://aerosnake.vercel.app/)
+**Live Demo:** [AeroSnake](https://aerosnake.vercel.app/)
 
 
 ---
