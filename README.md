@@ -22,14 +22,14 @@ This project is a browser game with the following functionality:
 
 ## ✅ Key Features
 
-- ✔️ Steer the snake by pointing your index finger  
-- ✔️ Rainbow 3D snake, spinning gems and burst effects  
-- ✔️ Five music tracks that change every 20 points  
-- ✔️ Milestone celebrations every 100 points  
-- 🔁 Hand tracking restarts automatically if it stalls  
-- 💾 Personal best saved on your device  
-- 🎨 Vibrant Dark Mode & clean Light Mode  
-- 📱 Responsive layout with mouse and touch support  
+- ✔️ Steer the snake by pointing your index finger
+- ✔️ Rainbow 3D snake, spinning gems and burst effects
+- ✔️ Five music tracks that change every 20 points
+- ✔️ Milestone celebrations every 100 points
+- 🔁 Hand tracking restarts automatically if it stalls
+- 💾 Personal best saved on your device
+- 🎨 Vibrant Dark Mode & clean Light Mode
+- 📱 Responsive layout with mouse and touch support
 
 ---
 
@@ -39,13 +39,10 @@ AeroSnake goes beyond the classic snake game by focusing on **hands-free, intera
 
 - **Gesture Control**  
   Your webcam and index finger become the controller.
-
 - **Privacy Focused**  
   No accounts and no game server. Camera frames are processed in your browser.
-
 - **Fair Controls**  
   The snake waits when your hand leaves the camera view.
-
 - **Simple Codebase**  
   The whole game lives in a single `index.html` file with no build step.
 
@@ -53,8 +50,8 @@ AeroSnake goes beyond the classic snake game by focusing on **hands-free, intera
 
 ## 💡 Use Cases
 
-- Casual gaming and quick breaks  
-- Interactive demos at college or tech events  
+- Casual gaming and quick breaks
+- Interactive demos at college or tech events
 - Demonstrating:
   - Computer vision in the browser
   - 3D rendering with Three.js
@@ -65,16 +62,16 @@ AeroSnake goes beyond the classic snake game by focusing on **hands-free, intera
 
 ## 🧪 How It Works
 
-1. Click **Play Game** on the landing page.  
+1. Click **Play Game** on the landing page.
 2. Choose a control mode:
    - Hand Gestures (AR), or
    - Cursor Follow, or
-   - Arrow Keys  
-3. Wait for the **3-2-1 countdown**.  
-4. Eat gems to earn **+5 points** each and grow longer.  
-5. Avoid the **walls** and your **own body**.  
-6. Press **Space** or click **Pause** to take a break.  
-7. Use the **Light / Dark** button to switch themes.  
+   - Arrow Keys
+3. Wait for the **3-2-1 countdown**.
+4. Eat gems to earn **+5 points** each and grow longer.
+5. Avoid the **walls** and your **own body**.
+6. Press **Space** or click **Pause** to take a break.
+7. Use the **Light / Dark** button to switch themes.
 
 > The game is **endless** by default. Set `winScore: 100` in the settings to play a 100-point challenge.
 
@@ -82,15 +79,15 @@ AeroSnake goes beyond the classic snake game by focusing on **hands-free, intera
 
 ## ⚡ Future Enhancements
 
-**Game Expansion – Work in Progress** 🔧🛠️  
+**Game Expansion – Work in Progress** 🔧🛠️
 
 AeroSnake is evolving!
 
 Planned additions include:
 
-- Obstacles and difficulty levels  
-- Power-ups  
-- Online leaderboard  
+- Obstacles and difficulty levels
+- Power-ups
+- Online leaderboard
 
 Stay tuned 🚀
 
@@ -98,7 +95,7 @@ Stay tuned 🚀
 
 ## 📜 License
 
-This project is licensed under the **Apache 2.0 License**.  
+This project is licensed under the **MIT License**.  
 See the `LICENSE` file for details.
 
 ---
@@ -122,7 +119,7 @@ cd AeroSnake
 
 ## 2. Open the Project
 
-1. Inside the project folder, locate the `index.html` file.  
+1. Inside the project folder, locate the `index.html` file.
 2. Double-click `index.html` **or** right-click → **Open with** → choose a modern browser (Chrome or Edge recommended).
 
 > ✅ An internet connection is needed to load Three.js and MediaPipe. If the camera does not start, use a local server.
@@ -161,13 +158,19 @@ The project will open automatically in your browser and reload on changes.
 
 ---
 
-## 🚀 Deployment
+## Repository
 
-This project is deployed using Vercel.
-
-🔗 **Live Demo**: [AeroSnake](https://YOUR-APP.vercel.app/)
+ **GitHub Repository:** [AeroSnake](https://github.com/Ashok-777/AeroSnake)
 
 ---
+
+## 🚀 Deployment
+
+**Live Demo:** [https://aerosnake.vercel.app/](https://aerosnake.vercel.app/)
+
+
+---
+
 
 <p align="center">
   © <a href="https://github.com/Ashok-777" target="_blank">Ashok-777</a> | Crafted with ❤️ and curiosity
