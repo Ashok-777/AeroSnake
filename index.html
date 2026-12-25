@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AeroSnake - AR Gesture Snake</title>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+:root { --bg1: #1b1145; --bg2: #070716; --card: rgba(22,20,52,.82); --line: rgba(255,255,255,.14); --text: #f4f4ff; --muted: #a9a8d0; }
+body.light { --bg1: #ffffff; --bg2: #cfe3ff; --card: rgba(255,255,255,.86); --line: rgba(30,27,75,.14); --text: #1e1b4b; --muted: #5b5a86; }
+body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); background: radial-gradient(circle at 50% 30%, var(--bg1), var(--bg2) 75%); }
+#cameraLayer, #game { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+#cameraLayer { opacity: 0; pointer-events: none; transition: opacity .3s; }
+#cameraLayer.active { opacity: 1; }
+#webcam { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.veil { position: absolute; inset: 0; background: var(--bg2); opacity: .5; }
+
+#hud { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:disabled { opacity: .35; cursor: default; }
+.pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 700; backdrop-filter: blur(10px); transition: transform .15s, box-shadow .15s, border-color .15s; }
+button.pill:hover:not(:disabled) { transform: translateY(-3px); border-color: #22d3ee; box-shadow: 0 6px 18px rgba(34,211,238,.45); }
+.pill b { color: #22d3ee; font-size: 15px; }
+.pill.off { opacity: .5; text-decoration: line-through; }
+
+.screen { position: fixed; inset: 0; z-index: 20; display: flex; overflow-y: auto; padding: 100px 16px 16px; perspective: 1000px; }
+.hidden { display: none !important; }
+.card { margin: auto; width: 100%; max-width: 460px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 30px; backdrop-filter: blur(16px); box-shadow: 0 30px 80px rgba(0,0,0,.4), 0 0 50px rgba(139,92,246,.3); animation: rise .5s cubic-bezier(.2,1.3,.4,1) both; transition: transform .12s ease-out; }
+@keyframes rise { from { opacity: 0; translate: 0 40px; scale: .92; } }
+.card h1, .card h2, .card p { margin-bottom: 14px; }
+.card p { color: var(--muted); }
+h1, h2, #count { font-weight: 900; background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6, #fbbf24, #22d3ee); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
+@keyframes shine { to { background-position: -300% 0; } }
+h1 { font-size: clamp(42px, 12vw, 62px); letter-spacing: -2px; }
+.tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.tags span { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; animation: bob 2.4s ease-in-out infinite; }
+.tags span:nth-child(2) { animation-delay: .3s; } .tags span:nth-child(3) { animation-delay: .6s; }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+.card button { position: relative; overflow: hidden; margin: 4px; padding: 12px 22px; border: 1px solid var(--line); border-radius: 16px; background: rgba(128,128,200,.14); font-weight: 700; transition: transform .16s, box-shadow .16s, border-color .16s; }
+.card button::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); transition: left .5s; }
+.card button:hover::after { left: 130%; }
+.card button:hover { transform: translateY(-4px) scale(1.03); border-color: #f472b6; box-shadow: 0 12px 28px rgba(244,114,182,.4); }
+.card button.primary { border: 0; color: #fff; font-size: 18px; padding: 15px 44px; background: linear-gradient(90deg, #7c3aed, #db2777, #f59e0b, #7c3aed); background-size: 300% 100%; animation: shine 5s linear infinite; }
+.card button.choice { display: block; width: 100%; margin: 0 0 12px; text-align: left; border-left: 6px solid var(--c); }
+.choice span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.card button.choice:hover { border-color: var(--c); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 45%, transparent); }
+#count { font-size: 110px; line-height: 1.2; }
+#count.pop { animation: pop .5s; }
+@keyframes pop { from { scale: 2; opacity: 0; } }
+#modeStatus { color: #fb7185; font-size: 14px; }
+#modeStatus:empty { display: none; }
+#newBest { color: #fbbf24; font-weight: 800; }
+#toast, #hint { position: fixed; left: 50%; transform: translateX(-50%); z-index: 15; pointer-events: none; padding: 10px 20px; border-radius: 999px; background: linear-gradient(90deg, #7c3aed, #db2777); color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; opacity: 0; transition: opacity .3s, translate .3s; translate: 0 16px; }
+#toast { bottom: 26px; }
+#hint { top: 42%; }
+#toast.show, #hint.show { opacity: 1; translate: 0 0; }
+  </style>
+</head>
+<body>
+  <div id="cameraLayer" aria-hidden="true">
+    <video id="webcam" playsinline muted autoplay></video>
+    <div class="veil"></div>
+  </div>
+  <canvas id="game"></canvas>
+
+  <header id="hud">
+    <div class="group">
+      <span class="pill">Score <b id="score">0</b></span>
+      <span class="pill">Best <b id="best">0</b></span>
+      <span class="pill" id="modeLabel">Ready</span>
+    </div>
+    <div class="group">
+      <button class="pill" id="themeBtn" data-action="theme">Light</button>
+      <button class="pill" data-action="modes">Mode</button>
+      <button class="pill" id="bgmBtn" data-action="bgm" aria-pressed="false">Music</button>
+      <button class="pill" id="sfxBtn" data-action="sfx" aria-pressed="false">SFX</button>
+      <button class="pill" id="pauseBtn" data-action="pause" disabled>Pause</button>
+      <button class="pill" id="restartBtn" data-action="restart" disabled>Restart</button>
+    </div>
+  </header>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="hint">Show your index finger to the camera</div>
+
+  <section class="screen" id="landing">
+    <div class="card">
+      <h1>AeroSnake</h1>
+      <p>Steer your crystal snake with your hand, mouse or keys.</p>
+      <div class="tags"><span>+5 per gem</span><span>New music every 20</span><span>3 control modes</span></div>
+      <p>Personal best: <b id="landingBest">0</b></p>
+      <button class="primary" data-action="modes">Play Game</button>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="modes">
+    <div class="card">
+      <h2>Choose control mode</h2>
+      <button class="choice" data-mode="keyboard" style="--c:#fbbf24"><b>Arrow Keys</b><span>Arrow keys or WASD</span></button>
+      <button class="choice" data-mode="cursor" style="--c:#22d3ee"><b>Cursor Follow</b><span>Mouse or touch</span></button>
+      <button class="choice" data-mode="hand" style="--c:#f472b6"><b>Hand Gestures (AR)</b><span>Point your index finger at the webcam</span></button>
+      <p id="modeStatus" aria-live="polite"></p>
+      <button data-action="home">Back</button>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="countdown">
+    <div class="card">
+      <p>Get ready</p>
+      <div id="count">3</div>
+      <p id="rule"></p>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="paused">
+    <div class="card">
+      <h2>Paused</h2>
+      <button class="primary" data-action="pause">Resume</button>
+      <button data-action="restart">Restart</button>
+      <button data-action="modes">Switch Mode</button>
+    </div>
+  </section>
+
+  <section class="screen hidden" id="over">
+    <div class="card">
+      <h2 id="overTitle">Game Over</h2>
+      <p id="overReason"></p>
+      <p>Score <b id="finalScore">0</b> &nbsp; Best <b id="finalBest">0</b></p>
+      <p id="newBest">New personal best!</p>
+      <button class="primary" data-action="restart">Play Again</button>
+      <button data-action="modes">Change Mode</button>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <script>
+'use strict';
+
+// ==================== SETTINGS ====================
+
+// Change game settings here.
+const CONFIG = {
+  winScore: 0,          // 0 = endless. Set to 100 for the "reach 100 points to win" challenge.
+  berryPoints: 5,
+  musicEvery: 20,       // points between music theme changes
+  milestoneEvery: 100,  // points between celebration messages
+  baseSpeed: 240,       // pixels per second
+  maxSpeed: 390,
+  handGain: 1.15,       // above 1 makes screen edges easier to reach with your finger
+  handModel: 0,         // 0 = faster and lighter, 1 = more accurate but heavier
+  handSmoothing: 0.75   // 0..1, higher = faster response but more jitter
+};
+
+// ==================== SOUND ====================
+// Music: chords, bass, melody and drums, timed on the audio clock so it never stutters.
+class Sound {
+  constructor() {
+    this.ctx = null;
+    this.musicMuted = false;
+    this.sfxMuted = false;
+    this.theme = 0;
+    this.step = 0;
+    this.timer = null;
+    // root = MIDI note, chords = semitones above the root (one chord per bar)
+    this.themes = [
+      { name: 'Neon Drift', bpm: 96, root: 48, chords: [[0,4,7], [9,12,16], [5,9,12], [7,11,14]] },
+      { name: 'Sky Runner', bpm: 106, root: 50, chords: [[0,4,7], [7,11,14], [9,12,16], [5,9,12]] },
+      { name: 'Crystal Night', bpm: 100, root: 45, chords: [[0,3,7], [8,12,15], [3,7,10], [10,14,17]] },
+      { name: 'Turbo Bloom', bpm: 118, root: 52, chords: [[0,4,7], [5,9,12], [9,12,16], [7,11,14]] },
+      { name: 'Solar Rush', bpm: 126, root: 47, chords: [[0,3,7], [10,14,17], [8,12,15], [10,14,17]] }
+    ];
+  }
+
+  unlock() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!this.ctx) {
+      const c = this.ctx = new AudioCtx();
+      const limiter = c.createDynamicsCompressor();
+      limiter.connect(c.destination);
+      this.music = c.createGain();
+      this.music.gain.value = this.musicMuted ? 0 : 0.55;
+      this.music.connect(limiter);
+      this.effects = c.createGain();
+      this.effects.gain.value = 0.8;
+      this.effects.connect(limiter);
+      // Soft echo for the melody
+      this.echo = c.createDelay();
+      this.echo.delayTime.value = 0.28;
+      const feedback = c.createGain();
+      feedback.gain.value = 0.25;
+      this.echo.connect(feedback).connect(this.echo);
+      this.echo.connect(this.music);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.start();
+  }
+
+  note(midi, time, length, wave, volume, out = this.music, echo = false) {
+    const osc = this.ctx.createOscillator();
+    const amp = this.ctx.createGain();
+    osc.type = wave;
+    osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+    amp.gain.setValueAtTime(0.0001, time);
+    amp.gain.linearRampToValueAtTime(volume, time + 0.012);
+    amp.gain.exponentialRampToValueAtTime(0.0001, time + length);
+    osc.connect(amp).connect(out);
+    if (echo) amp.connect(this.echo);
+    osc.start(time);
+    osc.stop(time + length + 0.05);
+  }
+
+  kick(time) {
+    const osc = this.ctx.createOscillator();
+    const amp = this.ctx.createGain();
+    osc.frequency.setValueAtTime(140, time);
+    osc.frequency.exponentialRampToValueAtTime(45, time + 0.14);
+    amp.gain.setValueAtTime(0.35, time);
+    amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
+    osc.connect(amp).connect(this.music);
+    osc.start(time);
+    osc.stop(time + 0.2);
+  }
+
+  beat(step, time) {
+    const t = this.themes[this.theme];
+    const chord = t.chords[Math.floor(step / 16) % t.chords.length];
+    const s = step % 16;
+    const sixteenth = 15 / t.bpm;
+    if (s === 0) chord.forEach((n) => this.note(t.root + 12 + n, time, sixteenth * 15, 'triangle', 0.06));
+    if (s % 4 === 0) this.kick(time);
+    if (s % 4 === 2) {
+      this.note(t.root - 12 + chord[0], time, sixteenth * 2, 'triangle', 0.22);
+      this.note(108, time, 0.04, 'square', 0.012);   // hi-hat style tick
+    }
+    const melody = [0, null, 1, null, 2, null, 1, 3, null, 2, null, 0, 1, null, 2, null][s];
+    if (melody !== null) {
+      const n = melody === 3 ? chord[0] + 12 : chord[melody];
+      this.note(t.root + 24 + n, time, sixteenth * 1.8, 'sine', 0.13, this.music, true);
+    }
+  }
+
+  start() {
+    if (this.timer || !this.ctx) return;
+    this.next = this.ctx.currentTime + 0.05;
+    this.timer = setInterval(() => {
+      if (this.next < this.ctx.currentTime) this.next = this.ctx.currentTime + 0.05;
+      while (this.next < this.ctx.currentTime + 0.15) {
+        if (!this.musicMuted) this.beat(this.step, this.next);
+        this.step++;
+        this.next += 15 / this.themes[this.theme].bpm;
+      }
+    }, 30);
+  }
+
+  setMusicMuted(muted) {
+    this.musicMuted = muted;
+    if (this.music) this.music.gain.value = muted ? 0 : 0.55;
+  }
+
+  // Quieter while paused
+  duck(on) {
+    if (this.music && !this.musicMuted) this.music.gain.value = on ? 0.18 : 0.55;
+  }
+
+  sfx(name) {
+    if (this.sfxMuted || !this.ctx) return;
+    const effects = { tick: [69], go: [81], eat: [76, 83, 88], milestone: [72, 76, 79, 84, 88], over: [64, 59, 52, 40] };
+    effects[name].forEach((n, i) => this.note(n, this.ctx.currentTime + i * 0.07, 0.22, 'triangle', 0.2, this.effects));
+  }
+
+  setTheme(index) {
+    const next = index % this.themes.length;
+    if (next === this.theme) return null;
+    this.theme = next;
+    this.step = 0;
+    return this.themes[next].name;
+  }
+}
+
+// ==================== HAND TRACKING ====================
+
+const MEDIAPIPE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+
+// Owns the webcam and MediaPipe. Reports the index fingertip in screen pixels.
+class HandTracker {
+  constructor(video) {
+    this.video = video;
+    this.model = null;
+    this.stream = null;
+    this.session = 0;      // bumped by stop(), so an old start() knows it was cancelled
+    this.running = false;
+    this.point = null;     // {x, y}, or null when no hand is visible
+    this.lastSeen = 0;
+  }
+
+  // Resolves true when tracking, false if cancelled. Throws on camera or model errors.
+  async start() {
+    this.stop();
+    const session = this.session;
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Camera needs HTTPS or localhost.');
+    }
+    if (!window.Hands) {
+      throw new Error('Hand tracking library did not load. Check your internet and reload.');
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      if (session !== this.session) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+      this.stream = stream;
+      this.video.srcObject = stream;
+      await this.video.play();
+
+      if (!this.model) {
+        const model = new window.Hands({ locateFile: (file) => MEDIAPIPE_URL + file });
+        model.setOptions({
+          maxNumHands: 1,
+          modelComplexity: CONFIG.handModel,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.4
+        });
+        // Ignore late results from a model that has been replaced
+        model.onResults((results) => { if (model === this.model) this.onResults(results); });
+        this.model = model;
+        await this.withTimeout(model.initialize(), 30000);
+      }
+    } catch (err) {
+      if (session !== this.session) return false;
+      this.dropModel();
+      this.stop();
+      throw err;
+    }
+
+    if (session !== this.session) return false;
+    this.running = true;
+    this.failures = 0;
+    this.videoTime = -1;
+    this.videoMovedAt = performance.now();
+    this.loop(session);
+    return true;
+  }
+
+  withTimeout(promise, ms) {
+    let timer;
+    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), ms); });
+    return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+  }
+
+  dropModel() {
+    const old = this.model;
+    this.model = null;
+    try { old?.close()?.catch(() => {}); } catch { /* already broken */ }
+  }
+
+  // One frame at a time. Restarts everything if the camera or the model stops responding.
+  async loop(session) {
+    if (session !== this.session) return;
+    const now = performance.now();
+    if (this.video.currentTime !== this.videoTime) {
+      this.videoTime = this.video.currentTime;
+      this.videoMovedAt = now;
+      if (this.video.readyState >= 2) {
+        try {
+          await this.withTimeout(this.model.send({ image: this.video }), 6000);
+          this.failures = 0;
+        } catch (err) {
+          if (session !== this.session) return;
+          console.warn('Hand tracking frame failed', err);
+          this.failures++;
+          if (err?.message === 'timed out' || this.failures >= 5) return this.recover();
+        }
+      }
+    } else if (now - this.videoMovedAt > 3000) {
+      return this.recover();   // camera picture is frozen
+    }
+    requestAnimationFrame(() => this.loop(session));
+  }
+
+  async recover() {
+    console.warn('Restarting hand tracking');
+    this.dropModel();
+    try {
+      const started = this.start();
+      this.restarting = true;
+      await started;
+      this.restarting = false;
+    } catch (err) {
+      console.warn('Restart failed, trying again', err);
+      const session = this.session;
+      setTimeout(() => { if (session === this.session) this.recover(); }, 2000);
+    }
+  }
+
+  onResults(results) {
+    if (!this.running) return;
+    const tip = results.multiHandLandmarks?.[0]?.[8];
+
+    if (!tip) {
+      // Short grace period so one missed frame does not freeze the snake.
+      if (performance.now() - this.lastSeen > 250) this.point = null;
+      return;
+    }
+
+    // The video is scaled to "cover" the screen and mirrored; map the same way.
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const vw = this.video.videoWidth || 640;
+    const vh = this.video.videoHeight || 480;
+    const scale = Math.max(w / vw, h / vh);
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    const x = clamp(w / 2 + (0.5 - tip.x) * vw * scale * CONFIG.handGain, w);
+    const y = clamp(h / 2 + (tip.y - 0.5) * vh * scale * CONFIG.handGain, h);
+
+    const a = this.point ? CONFIG.handSmoothing : 1;
+    const prev = this.point || { x, y };
+    this.point = { x: prev.x + (x - prev.x) * a, y: prev.y + (y - prev.y) * a };
+    this.lastSeen = performance.now();
+  }
+
+  stop() {
+    this.session++;
+    this.running = false;
+    this.restarting = false;
+    this.point = null;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    this.video.srcObject = null;
+  }
+}
+
+// ==================== 3D GRAPHICS ====================
+// 3D low-poly renderer (Three.js). Game logic uses screen pixels; this maps them into 3D.
+const TILT = 0.62;   // camera angle away from straight down, in radians
+
+class View {
+  constructor(canvas) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 8000);
+    this.camera.position.set(0, 3000 * Math.cos(TILT), 3000 * Math.sin(TILT));
+    this.camera.lookAt(0, 0, 0);
+
+    this.scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x3b2a6b, 0.75));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+    sun.position.set(-0.5, 1, 0.3);
+    this.scene.add(sun);
+
+    this.geo = {
+      body: new THREE.DodecahedronGeometry(1),
+      head: new THREE.IcosahedronGeometry(1),
+      gem: new THREE.OctahedronGeometry(1),
+      bit: new THREE.TetrahedronGeometry(1),
+      ball: new THREE.SphereGeometry(1, 10, 8),
+      disc: new THREE.CircleGeometry(1, 20),
+      ring: new THREE.TorusGeometry(1, 0.07, 6, 36),
+      plane: new THREE.PlaneGeometry(1, 1)
+    };
+    this.shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
+
+    this.floor = this.mesh(this.geo.plane, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.renderOrder = -2;
+    this.grid = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.35 }));
+    this.border = new THREE.Group();
+    this.scene.add(this.grid, this.border);
+    this.posts = Array.from({ length: 4 }, () => this.mesh(this.geo.gem, this.mat(0xffffff)));
+    this.bars = Array.from({ length: 4 }, () => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.mat(0x8b5cf6));
+      this.border.add(bar);
+      return bar;
+    });
+
+    this.segments = [];
+    this.head = this.makeHead();
+    this.gem = this.mesh(this.geo.gem, this.mat(0xff2e88));
+    this.halo = this.mesh(this.geo.ring, this.mat(0xfbbf24));
+    this.gemShadow = this.shadow();
+    this.marker = this.mesh(this.geo.ring, this.mat(0x22ffaa));
+    this.bits = [];
+
+    // Floating shapes in the background
+    this.shapes = Array.from({ length: 26 }, (_, i) => {
+      const geo = [this.geo.gem, this.geo.bit, this.geo.head, this.geo.body][i % 4];
+      const m = this.mesh(geo, this.mat(new THREE.Color().setHSL(i / 26, 0.8, 0.6), { transparent: true, opacity: 0.55 }));
+      m.userData = { x: Math.random(), y: Math.random(), size: 8 + Math.random() * 22, speed: 0.3 + Math.random(), phase: Math.random() * 6 };
+      return m;
+    });
+    this.setTheme(false);
+  }
+
+  mat(color, extra = {}) {
+    const m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.35, metalness: 0.15, ...extra });
+    m.emissive.copy(m.color).multiplyScalar(0.22);
+    return m;
+  }
+
+  mesh(geo, material) {
+    const m = new THREE.Mesh(geo, material);
+    this.scene.add(m);
+    return m;
+  }
+
+  shadow() {
+    const s = this.mesh(this.geo.disc, this.shadowMat);
+    s.rotation.x = -Math.PI / 2;
+    s.renderOrder = -1;
+    return s;
+  }
+
+  makeHead() {
+    const group = new THREE.Group();
+    const skull = new THREE.Mesh(this.geo.head, this.mat(0x22d3ee));
+    skull.scale.set(17, 14, 15);
+    group.add(skull);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(this.geo.ball, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eye.scale.setScalar(5);
+      eye.position.set(8, 10, side * 7);
+      const pupil = new THREE.Mesh(this.geo.ball, new THREE.MeshBasicMaterial({ color: 0x111122 }));
+      pupil.scale.setScalar(2.6);
+      pupil.position.set(11, 13, side * 7);
+      group.add(eye, pupil);
+    }
+    const tongue = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 3), new THREE.MeshBasicMaterial({ color: 0xff2e63 }));
+    group.add(tongue);
+    group.userData = { skull, tongue };
+    this.scene.add(group);
+    return group;
+  }
+
+  // Put an object at screen position (x, y), floating h pixels above the floor.
+  place(obj, x, y, h = 0) {
+    obj.position.set(x - this.w / 2, h, (y - this.h / 2 + h * Math.sin(TILT)) / Math.cos(TILT));
+  }
+
+  resize(w, h, arena) {
+    this.w = w;
+    this.h = h;
+    this.arena = arena;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h, false);
+    Object.assign(this.camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+    this.camera.updateProjectionMatrix();
+
+    const k = Math.cos(TILT);
+    const aw = arena.right - arena.left;
+    const ah = arena.bottom - arena.top;
+    const cx = (arena.left + arena.right) / 2;
+    const cy = (arena.top + arena.bottom) / 2;
+    this.place(this.floor, cx, cy, 0);
+    this.floor.scale.set(aw, ah / k, 1);
+
+    const points = [];
+    const line = (x1, y1, x2, y2) => points.push(
+      new THREE.Vector3(x1 - w / 2, 0.5, (y1 - h / 2) / k), new THREE.Vector3(x2 - w / 2, 0.5, (y2 - h / 2) / k));
+    for (let x = arena.left; x <= arena.right; x += 48) line(x, arena.top, x, arena.bottom);
+    for (let y = arena.top; y <= arena.bottom; y += 48) line(arena.left, y, arena.right, y);
+    this.grid.geometry.dispose();
+    this.grid.geometry = new THREE.BufferGeometry().setFromPoints(points);
+
+    [[cx, arena.top, aw, 5], [cx, arena.bottom, aw, 5], [arena.left, cy, 5, ah / k], [arena.right, cy, 5, ah / k]]
+      .forEach(([x, y, sx, sz], i) => {
+        this.place(this.bars[i], x, y, 0);
+        this.bars[i].scale.set(sx, 8, sz);
+      });
+    [[arena.left, arena.top], [arena.right, arena.top], [arena.left, arena.bottom], [arena.right, arena.bottom]]
+      .forEach(([x, y], i) => {
+        this.place(this.posts[i], x, y, 0);
+        this.posts[i].scale.set(10, 20, 10);
+      });
+  }
+
+  setTheme(light) {
+    this.floor.material.color.set(light ? 0xffffff : 0x14103a);
+    this.floor.userData.opacity = light ? 0.65 : 0.8;
+    this.floor.material.opacity = this.floor.userData.opacity;
+    this.grid.material.color.set(light ? 0x6366f1 : 0x22d3ee);
+    this.shadowMat.opacity = light ? 0.16 : 0.35;
+  }
+
+  burst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const m = this.mesh(this.geo.bit, this.mat(color || new THREE.Color().setHSL(Math.random(), 0.9, 0.6)));
+      const a = Math.random() * Math.PI * 2;
+      const v = 60 + Math.random() * 190;
+      this.bits.push({ m, x, y, z: 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 80 + Math.random() * 160, life: 1 });
+    }
+  }
+
+  drawSnake(points, angle, time) {
+    while (this.segments.length < points.length - 1) {
+      this.segments.push({ body: this.mesh(this.geo.body, this.mat(0xffffff)), shadow: this.shadow() });
+    }
+    this.segments.forEach((s, i) => {
+      const p = points[i + 1];
+      s.body.visible = s.shadow.visible = !!p;
+      if (!p) return;
+      const size = 13 - Math.max(0, i - points.length + 9) * 0.8;
+      const hue = (0.52 + i * 0.022 - time * 0.12) % 1;
+      s.body.material.color.setHSL((hue + 1) % 1, 0.85, 0.57);
+      s.body.material.emissive.copy(s.body.material.color).multiplyScalar(0.25);
+      s.body.scale.setScalar(size);
+      s.body.rotation.set(i * 0.5, time * 1.5 + i * 0.3, 0);
+      this.place(s.body, p.x, p.y, 13 + Math.sin(time * 7 - i * 0.5) * 2);
+      this.place(s.shadow, p.x, p.y, 0.8);
+      s.shadow.scale.setScalar(size);
+    });
+    const head = points[0];
+    this.place(this.head, head.x, head.y, 15);
+    this.head.rotation.y = Math.atan2(-Math.sin(angle) / Math.cos(TILT), Math.cos(angle));
+    const reach = 8 + Math.sin(time * 14) * 5;
+    this.head.userData.tongue.scale.x = reach;
+    this.head.userData.tongue.position.x = 15 + reach / 2;
+  }
+
+  render(state, time, dt) {
+    const { snake, angle, berry, target, camera } = state;
+    this.floor.material.opacity = camera ? 0.15 : this.floor.userData.opacity;
+    this.drawSnake(snake, angle, time);
+
+    this.gem.visible = this.halo.visible = this.gemShadow.visible = !!berry;
+    if (berry) {
+      const h = 20 + Math.sin(time * 3) * 5;
+      this.place(this.gem, berry.x, berry.y, h);
+      this.gem.scale.set(16, 21, 16);
+      this.gem.rotation.y = time * 2;
+      this.place(this.halo, berry.x, berry.y, 3);
+      this.halo.scale.setScalar(20 + Math.sin(time * 5) * 3);
+      this.halo.rotation.x = Math.PI / 2;
+      this.place(this.gemShadow, berry.x, berry.y, 1);
+      this.gemShadow.scale.setScalar(11);
+    }
+
+    this.marker.visible = !!target;
+    if (target) {
+      this.place(this.marker, target.x, target.y, 12);
+      this.marker.scale.setScalar(17 + Math.sin(time * 8) * 2);
+      this.marker.rotation.set(Math.PI / 2, 0, time * 3);
+    }
+
+    for (const m of this.shapes) {
+      const u = m.userData;
+      m.visible = !camera;
+      // Keep shapes near the edges so they never hide the game
+      const x = u.x < 0.5 ? u.x * this.w * 0.16 : this.w - (1 - u.x) * this.w * 0.16;
+      this.place(m, x, ((u.y - time * u.speed * 0.02) % 1 + 1) % 1 * this.h, 30 + Math.sin(time + u.phase) * 20);
+      m.scale.setScalar(u.size);
+      m.rotation.set(time * u.speed * 0.6 + u.phase, time * u.speed, 0);
+    }
+    this.posts.forEach((p, i) => {
+      p.rotation.y = time * 2;
+      p.material.color.setHSL((time * 0.1 + i / 4) % 1, 0.9, 0.6);
+    });
+    this.bars.forEach((b, i) => {
+      b.material.color.setHSL((time * 0.05 + i * 0.08 + 0.6) % 1, 0.8, 0.55);
+      b.material.emissive.copy(b.material.color).multiplyScalar(0.4);
+    });
+
+    for (let i = this.bits.length - 1; i >= 0; i--) {
+      const b = this.bits[i];
+      b.life -= dt * 1.1;
+      if (b.life <= 0) {
+        this.scene.remove(b.m);
+        b.m.material.dispose();
+        this.bits.splice(i, 1);
+        continue;
+      }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.vz -= 320 * dt;
+      b.z = Math.max(4, b.z + b.vz * dt);
+      this.place(b.m, b.x, b.y, b.z);
+      b.m.scale.setScalar(9 * b.life);
+      b.m.rotation.x += dt * 8;
+      b.m.rotation.y += dt * 6;
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+// ==================== GAME ====================
+
+const RADIUS = 11.5;
+const SPACING = 14;
+const MODES = {
+  keyboard: { label: 'Arrow Keys', rule: 'Steer with arrow keys or WASD.' },
+  cursor: { label: 'Cursor Follow', rule: 'Move your mouse or finger on the screen.' },
+  hand: { label: 'Hand Gestures', rule: 'Point your index finger at the camera.' }
+};
+const KEYS = {
+  arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
+  arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
+};
+const $ = (id) => document.getElementById(id);
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+class Game {
+  constructor() {
+    this.canvas = $('game');
+    this.view = new View(this.canvas);
+    this.time = 0;
+    this.sound = new Sound();
+    this.hand = new HandTracker($('webcam'));
+    this.mode = null;
+    this.phase = 'landing';   // landing | modes | countdown | playing | paused | over
+    this.best = this.loadBest();
+    this.timers = { count: null, toast: null };
+    this.resizeCanvas();
+    this.resetRun();
+    this.bindEvents();
+    try { this.setTheme(localStorage.getItem('aerosnake_theme') === 'light'); }
+    catch { this.setTheme(false); }
+    this.show('landing');
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  loadBest() {
+    try { return Number(localStorage.getItem('aerosnake_best_score_v1')) || 0; }
+    catch { return 0; }
+  }
+
+  saveBest() {
+    try { localStorage.setItem('aerosnake_best_score_v1', String(this.best)); }
+    catch { /* storage blocked: keep the score for this visit only */ }
+  }
+
+  // The playable area. Used for drawing, collisions and berry placement alike.
+  arena() {
+    const top = $('hud').offsetHeight + 4;
+    return { left: 10, top, right: window.innerWidth - 10, bottom: window.innerHeight - 10 };
+  }
+
+  resizeCanvas() {
+    this.view.resize(window.innerWidth, window.innerHeight, this.arena());
+  }
+
+  onResize() {
+    this.resizeCanvas();
+    if (this.phase === 'playing') this.togglePause();
+    const a = this.arena();
+    const m = RADIUS + 2;
+    for (const s of this.snake) {
+      s.x = Math.max(a.left + m, Math.min(a.right - m, s.x));
+      s.y = Math.max(a.top + m, Math.min(a.bottom - m, s.y));
+    }
+    const b = this.berry;
+    if (b.x > a.right - 20 || b.y > a.bottom - 20 || b.y < a.top + 20) this.spawnBerry();
+  }
+
+  resetRun() {
+    const x = window.innerWidth / 2;
+    const y = window.innerHeight * 0.55;
+    this.snake = Array.from({ length: 12 }, (_, i) => ({ x: x - i * SPACING, y }));
+    this.angle = 0;
+    this.keyDir = [1, 0];
+    this.pointer = null;
+    this.score = 0;
+    this.bestAtStart = this.best;
+    this.grace = 0.6;
+    this.spawnBerry();
+    this.sound.setTheme(0);
+    this.updateScore();
+  }
+
+  spawnBerry() {
+    const a = this.arena();
+    const pad = 28;
+    let p;
+    for (let i = 0; i < 100; i++) {
+      p = {
+        x: a.left + pad + Math.random() * Math.max(1, a.right - a.left - pad * 2),
+        y: a.top + pad + Math.random() * Math.max(1, a.bottom - a.top - pad * 2)
+      };
+      if (!this.snake.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < RADIUS * 4)) break;
+    }
+    this.berry = p;
+  }
+
+  updateScore() {
+    $('score').textContent = this.score;
+    $('best').textContent = this.best;
+    $('landingBest').textContent = this.best;
+  }
+
+  show(phase) {
+    this.phase = phase;
+    for (const el of document.querySelectorAll('.screen')) {
+      el.classList.toggle('hidden', el.id !== phase);
+    }
+    const inRun = phase === 'playing' || phase === 'paused';
+    $('pauseBtn').disabled = !inRun;
+    $('pauseBtn').textContent = phase === 'paused' ? 'Resume' : 'Pause';
+    $('restartBtn').disabled = !(inRun || phase === 'countdown');
+  }
+
+  // Stop everything belonging to the current run.
+  halt() {
+    clearTimeout(this.timers.count);
+    this.sound.duck(false);
+  }
+
+  openMenu(screen) {
+    this.halt();
+    this.hand.stop();
+    $('cameraLayer').classList.remove('active');
+    $('modeStatus').textContent = '';
+    $('modeLabel').textContent = 'Ready';
+    this.mode = null;
+    this.show(screen);
+  }
+
+  async selectMode(mode) {
+    this.openMenu('modes');
+    if (mode === 'hand') {
+      $('modeStatus').textContent = 'Starting camera...';
+      const session = this.hand.session + 1;
+      try {
+        if (!(await this.hand.start())) return;   // user clicked something else meanwhile
+      } catch (err) {
+        if (this.hand.session > session) $('modeStatus').textContent =
+          `Camera could not start: ${err.message || err.name}. Try again or pick another mode.`;
+        return;
+      }
+      $('cameraLayer').classList.add('active');
+      $('modeStatus').textContent = '';
+    }
+    this.mode = mode;
+    $('modeLabel').textContent = MODES[mode].label;
+    this.startRun();
+  }
+
+  startRun() {
+    if (!this.mode) return this.openMenu('modes');
+    this.halt();
+    this.resizeCanvas();   // the top bar may have changed height
+    this.resetRun();
+    $('rule').textContent = MODES[this.mode].rule;
+    this.show('countdown');
+
+    let n = 3;
+    const tick = () => {
+      if (n === 0) {
+        this.sound.sfx('go');
+        this.show('playing');
+        return;
+      }
+      $('count').textContent = n--;
+      $('count').classList.remove('pop');
+      void $('count').offsetWidth;   // restart the animation
+      $('count').classList.add('pop');
+      this.sound.sfx('tick');
+      this.timers.count = setTimeout(tick, 750);
+    };
+    tick();
+  }
+
+  togglePause() {
+    if (this.phase === 'playing') {
+      this.show('paused');
+      this.sound.duck(true);
+    } else if (this.phase === 'paused') {
+      this.show('playing');
+      this.sound.duck(false);
+    }
+  }
+
+  endRun(title, reason) {
+    this.halt();
+    this.view.burst(this.snake[0].x, this.snake[0].y, title === 'Victory!' ? null : 0xff3355, 45);
+    this.sound.sfx(title === 'Victory!' ? 'milestone' : 'over');
+    $('overTitle').textContent = title;
+    $('overReason').textContent = reason;
+    $('finalScore').textContent = this.score;
+    $('finalBest').textContent = this.best;
+    $('newBest').classList.toggle('hidden', this.score <= this.bestAtStart);
+    this.show('over');
+  }
+
+  eat() {
+    this.view.burst(this.berry.x, this.berry.y, null, 22);
+    const before = this.score;
+    this.score += CONFIG.berryPoints;
+    if (this.score > this.best) {
+      this.best = this.score;
+      this.saveBest();
+    }
+    this.updateScore();
+    this.snake.push({ ...this.snake[this.snake.length - 1] });
+    this.sound.sfx('eat');
+
+    const theme = this.sound.setTheme(Math.floor(this.score / CONFIG.musicEvery));
+    if (theme) this.toast(`New music: ${theme}`);
+
+    const tier = (s) => Math.floor(s / CONFIG.milestoneEvery);
+    if (tier(this.score) > tier(before)) {
+      this.toast(`${tier(this.score) * CONFIG.milestoneEvery} points! Keep going!`);
+      this.sound.sfx('milestone');
+      this.view.burst(this.snake[0].x, this.snake[0].y, 0xfbbf24, 50);
+    }
+
+    if (CONFIG.winScore && this.score >= CONFIG.winScore) {
+      this.endRun('Victory!', `You reached ${CONFIG.winScore} points.`);
+    } else {
+      this.spawnBerry();
+    }
+  }
+
+  toast(text) {
+    $('toast').textContent = text;
+    $('toast').classList.add('show');
+    clearTimeout(this.timers.toast);
+    this.timers.toast = setTimeout(() => $('toast').classList.remove('show'), 2200);
+  }
+
+  // Where the snake is heading in cursor or hand mode (null = nowhere yet).
+  target() {
+    if (this.mode === 'cursor') return this.pointer;
+    if (this.mode === 'hand') return this.hand.point;
+    return null;
+  }
+
+  update(dt) {
+    const head = this.snake[0];
+    const speed = Math.min(CONFIG.maxSpeed, CONFIG.baseSpeed + Math.floor(this.score / 10) * 4);
+    // Limit turning so a U-turn is always wide enough not to hit the neck.
+    const maxTurn = speed / (RADIUS * 1.6) * dt;
+    let wanted;
+    let move = true;
+
+    if (this.mode === 'keyboard') {
+      wanted = Math.atan2(this.keyDir[1], this.keyDir[0]);
+    } else {
+      const t = this.target();
+      if (!t) return;   // wait for a mouse/finger instead of running into a wall
+      const dist = Math.hypot(t.x - head.x, t.y - head.y);
+      wanted = dist > 12 ? Math.atan2(t.y - head.y, t.x - head.x) : this.angle;
+      // Rest on the target (or turn on the spot) instead of circling it and self-colliding.
+      move = dist > 12 && !(dist < 45 && Math.abs(wrapAngle(wanted - this.angle)) > 1.2);
+    }
+
+    const diff = wrapAngle(wanted - this.angle);
+    this.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
+    if (!move) return;
+
+    head.x += Math.cos(this.angle) * speed * dt;
+    head.y += Math.sin(this.angle) * speed * dt;
+
+    for (let i = 1; i < this.snake.length; i++) {
+      const prev = this.snake[i - 1];
+      const curr = this.snake[i];
+      const dist = Math.hypot(prev.x - curr.x, prev.y - curr.y);
+      if (dist > SPACING) {
+        const pull = (dist - SPACING) / dist;
+        curr.x += (prev.x - curr.x) * pull;
+        curr.y += (prev.y - curr.y) * pull;
+      }
+    }
+
+    const a = this.arena();
+    if (head.x < a.left + RADIUS || head.x > a.right - RADIUS ||
+        head.y < a.top + RADIUS || head.y > a.bottom - RADIUS) {
+      return this.endRun('Game Over', 'You hit the wall.');
+    }
+
+    this.grace -= dt;
+    if (this.grace <= 0 &&
+        this.snake.some((s, i) => i >= 7 && Math.hypot(head.x - s.x, head.y - s.y) < RADIUS * 1.45)) {
+      return this.endRun('Game Over', 'You bit your own body.');
+    }
+
+    if (Math.hypot(head.x - this.berry.x, head.y - this.berry.y) <= RADIUS + 16) this.eat();
+  }
+
+  // Decorative snake that glides around behind the menus
+  demoSnake() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const at = (t) => ({ x: w / 2 + Math.sin(t * 0.55) * w * 0.4, y: h * 0.55 + Math.sin(t * 1.1) * h * 0.32 });
+    const snake = Array.from({ length: 30 }, (_, i) => at(this.time - i * 0.06));
+    const next = at(this.time + 0.05);
+    return { snake, angle: Math.atan2(next.y - snake[0].y, next.x - snake[0].x) };
+  }
+
+  draw(dt) {
+    const menu = this.phase === 'landing' || this.phase === 'modes';
+    const scene = menu ? this.demoSnake() : { snake: this.snake, angle: this.angle };
+    this.view.render({
+      ...scene,
+      berry: menu ? null : this.berry,
+      target: this.phase === 'playing' ? this.target() : null,
+      camera: $('cameraLayer').classList.contains('active')
+    }, this.time, dt);
+  }
+
+  loop(now) {
+    const dt = Math.min(0.033, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    if (this.phase !== 'paused') this.time += dt;
+    if (this.phase === 'playing') this.update(dt);
+    this.draw(this.phase === 'paused' ? 0 : dt);
+    $('hint').textContent = this.hand.restarting
+      ? 'Restarting hand tracking...' : 'Show your index finger to the camera';
+    $('hint').classList.toggle('show',
+      this.phase === 'playing' && this.mode === 'hand' && !this.hand.point);
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  bindEvents() {
+    const actions = {
+      home: () => this.openMenu('landing'),
+      modes: () => this.openMenu('modes'),
+      restart: () => this.startRun(),
+      pause: () => this.togglePause(),
+      bgm: () => {
+        this.sound.setMusicMuted(!this.sound.musicMuted);
+        this.toggleButton('bgmBtn', this.sound.musicMuted);
+      },
+      theme: () => this.setTheme(!document.body.classList.contains('light')),
+      sfx: () => {
+        this.sound.sfxMuted = !this.sound.sfxMuted;
+        this.toggleButton('sfxBtn', this.sound.sfxMuted);
+      }
+    };
+
+    // Cards tilt toward the mouse
+    document.addEventListener('pointermove', (e) => {
+      const card = e.target.closest?.('.card');
+      for (const c of document.querySelectorAll('.card')) {
+        if (c !== card) { c.style.transform = ''; continue; }
+        const r = c.getBoundingClientRect();
+        const rx = (0.5 - (e.clientY - r.top) / r.height) * 6;
+        const ry = ((e.clientX - r.left) / r.width - 0.5) * 8;
+        c.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      this.sound.unlock();
+      button.blur();   // so Space pauses instead of pressing the last button again
+      if (button.dataset.mode) this.selectMode(button.dataset.mode);
+      else actions[button.dataset.action]?.();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && (this.phase === 'playing' || this.phase === 'paused')) {
+        e.preventDefault();
+        if (!e.repeat) this.togglePause();
+        return;
+      }
+      const dir = KEYS[e.key.toLowerCase()];
+      if (!dir || this.mode !== 'keyboard' || this.phase !== 'playing') return;
+      e.preventDefault();
+      // No instant reversing: compare with where the head is actually facing.
+      if (dir[0] * Math.cos(this.angle) + dir[1] * Math.sin(this.angle) > -0.5) this.keyDir = dir;
+    });
+
+    const point = (e) => {
+      if (e.target === this.canvas) this.pointer = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointermove', point);
+    window.addEventListener('pointerdown', point);
+    window.addEventListener('resize', () => this.onResize());
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      if (this.phase === 'playing') this.togglePause();
+      else if (this.phase === 'countdown') this.openMenu('modes');
+    });
+  }
+
+  setTheme(light) {
+    document.body.classList.toggle('light', light);
+    $('themeBtn').textContent = light ? 'Dark' : 'Light';
+    this.view.setTheme(light);
+    try { localStorage.setItem('aerosnake_theme', light ? 'light' : 'dark'); } catch { /* not saved */ }
+  }
+
+  toggleButton(id, off) {
+    $(id).classList.toggle('off', off);
+    $(id).setAttribute('aria-pressed', String(off));
+  }
+}
+
+if (!window.THREE) {
+  document.querySelector('#landing .card').textContent = 'The 3D library did not load. Check your internet and reload.';
+}
+const game = window.THREE ? new Game() : null;
+  </script>
+</body>
+</html>
